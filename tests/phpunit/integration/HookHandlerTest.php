@@ -1,8 +1,8 @@
 <?php
 
-namespace MediaWiki\Extension\Cloudflare\Tests;
+namespace MediaWiki\Extension\Cloudflare\Tests\Integration;
 
-use HashConfig;
+use MediaWiki\Config\HashConfig;
 use MediaWiki\Extension\Cloudflare\CloudflareAPIRequester;
 use MediaWiki\Extension\Cloudflare\HookHandler;
 use MediaWiki\Title\Title;
