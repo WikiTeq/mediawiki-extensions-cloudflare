@@ -7,6 +7,7 @@ use ManualLogEntry;
 use MediaWiki\Hook\LocalFilePurgeThumbnailsHook;
 use MediaWiki\Hook\PageMoveCompleteHook;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\Hook\ArticlePurgeHook;
 use MediaWiki\Page\Hook\PageDeleteCompleteHook;
 use MediaWiki\Page\ProperPageIdentity;
@@ -14,6 +15,7 @@ use MediaWiki\Permissions\Authority;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Storage\Hook\PageSaveCompleteHook;
 use MediaWiki\Title\TitleFactory;
+use MediaWiki\Utils\UrlUtils;
 
 /**
  * Class HookHandler
@@ -168,30 +170,26 @@ class HookHandler implements
 	}
 
 	/**
-	 * Replace only the host of a fully-qualified URL. Scheme, user info, port, path,
-	 * query and fragment stay byte-for-byte unchanged.
+	 * Replace only the host of a fully-qualified URL.
+	 * Scheme, user info, port, path, query and fragment are reassembled by UrlUtils.
 	 *
 	 * @param string $url
 	 * @param string|null $hostname
-	 * @return string|null The URL, or null when an override applies and the URL is malformed
+	 * @return string|null The URL, or null when an override applies and the URL cannot be parsed
 	 */
 	private function replaceHostname( string $url, ?string $hostname ): ?string {
 		if ( $hostname === null ) {
 			return $url;
 		}
-		$pattern = '~^([A-Za-z][A-Za-z0-9+.-]*://)([^@/?#]*@)?'
-			. '(\[(?![^\]]*:::)(?=[^\]]*:)[0-9A-Fa-f:.]+\]|[^:@\[\]/?#]+)(:[0-9]{1,5})?([/?#].*)?$~sD';
-		if ( preg_match( '/[\x00-\x20\x7f]/', $url )
-			|| preg_match( '/%(?![0-9A-Fa-f]{2})/', $url )
-			|| !preg_match( $pattern, $url, $m )
-			|| ( ( $m[4] ?? '' ) !== '' && (int)substr( $m[4], 1 ) > 65535 )
-		) {
+		$bits = MediaWikiServices::getInstance()->getUrlUtils()->parse( $url );
+		if ( $bits === null || ( $bits['host'] ?? '' ) === '' ) {
 			LoggerFactory::getInstance( 'cloudflare' )->warning(
 				'Skipping malformed file purge URL while $wgCloudflarePurgeFileHostname is set'
 			);
 			return null;
 		}
-		return $m[1] . ( $m[2] ?? '' ) . $hostname . ( $m[4] ?? '' ) . ( $m[5] ?? '' );
+		$bits['host'] = $hostname;
+		return UrlUtils::assemble( $bits );
 	}
 
 	/**

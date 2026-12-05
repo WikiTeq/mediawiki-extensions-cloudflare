@@ -166,10 +166,37 @@ class HookHandlerTest extends MediaWikiIntegrationTestCase {
 			'empty host' => [ 'https:///a.png' ],
 			'empty host with userinfo' => [ 'https://user@/a.png' ],
 			'port out of range' => [ 'https://images.example.com:99999/a.png' ],
-			'two at signs' => [ 'https://a@b@images.example.com/a.png' ],
-			'invalid percent escape' => [ 'https://images.example.com/bad%ZZ.png' ],
-			'invalid ipv6 host' => [ 'https://[:::]/a.png' ],
 			'newline before expansion' => [ "https://images.example.com/a\n.png" ],
+		];
+	}
+
+	/**
+	 * parse_url() accepts these. The host is still replaced.
+	 *
+	 * @dataProvider provideUrlsAcceptedByParser
+	 */
+	public function testParserAcceptedUrlsAreRewritten( string $url, string $expected ) {
+		$urls = $this->runFilePurge(
+			[ 'CloudflarePurgeFileHostname' => self::PURGE_HOST ],
+			$url
+		);
+		$this->assertSame( [ $expected ], $urls );
+	}
+
+	public static function provideUrlsAcceptedByParser(): array {
+		return [
+			'two at signs' => [
+				'https://a@b@images.example.com/a.png',
+				'https://a@b@' . self::PURGE_HOST . '/a.png',
+			],
+			'invalid percent escape' => [
+				'https://images.example.com/bad%ZZ.png',
+				'https://' . self::PURGE_HOST . '/bad%ZZ.png',
+			],
+			'invalid ipv6 host' => [
+				'https://[:::]/a.png',
+				'https://' . self::PURGE_HOST . '/a.png',
+			],
 		];
 	}
 
