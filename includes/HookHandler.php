@@ -182,7 +182,7 @@ class HookHandler implements
 			return $url;
 		}
 		$bits = MediaWikiServices::getInstance()->getUrlUtils()->parse( $url );
-		if ( $bits === null || ( $bits['host'] ?? '' ) === '' ) {
+		if ( ( $bits['host'] ?? '' ) === '' ) {
 			LoggerFactory::getInstance( 'cloudflare' )->warning(
 				'Skipping malformed file purge URL while $wgCloudflarePurgeFileHostname is set'
 			);
@@ -228,9 +228,11 @@ class HookHandler implements
 				$allUrls = array_merge( [ $file->getUrl() ], $urls );
 				// オリジナル画像のURLを追加　アーカイブ画像の場合は削除する必要がないが判別方法がわからないので追加
 				foreach ( $allUrls as $url ) {
-					$purgeUrl[] = $this->buildFilePurgeUrl( $url, $purgeHostname );
+					$builtUrl = $this->buildFilePurgeUrl( $url, $purgeHostname );
+					if ( $builtUrl !== null ) {
+						$purgeUrl[] = $builtUrl;
+					}
 				}
-				$purgeUrl = array_values( array_filter( $purgeUrl, static fn ( $u ) => $u !== null ) );
 				if ( count( $purgeUrl ) > 0 ) {
 					$this->cloudflareAPIRequester->cachePurge( $purgeUrl );
 				}
